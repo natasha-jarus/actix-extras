@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Separate attributes in Bearer `WWW-Authenticate` challenges with commas, per RFC 6750.
+- `BearerAuth` now responds with `400 Bad Request` and `error="invalid_request"` when the `Authorization` header uses the Bearer scheme but is malformed (e.g., `Bearer` with no token), per RFC 6750 §3.1. Requests with no header or a different scheme still get a `401` without an error code.
 - Use `std::future::{ready, Ready}` instead of `actix-utils` types.
 - Minimum supported Rust version (MSRV) is now 1.89.
 

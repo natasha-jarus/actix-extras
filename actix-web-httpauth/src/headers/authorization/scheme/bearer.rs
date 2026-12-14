@@ -42,12 +42,12 @@ impl Bearer {
 }
 
 impl Scheme for Bearer {
+    /// Parses `Bearer` credentials.
+    ///
+    /// Returns [`ParseError::ToStrError`] if the header is not visible ASCII,
+    /// [`ParseError::MissingScheme`] if it does not use the `Bearer` scheme, and
+    /// [`ParseError::Invalid`] if the token is missing.
     fn parse(header: &HeaderValue) -> Result<Self, ParseError> {
-        // "Bearer *" length
-        if header.len() < 8 {
-            return Err(ParseError::Invalid);
-        }
-
         let mut parts = header.to_str()?.splitn(2, ' ');
 
         match parts.next() {
@@ -55,7 +55,10 @@ impl Scheme for Bearer {
             _ => return Err(ParseError::MissingScheme),
         }
 
-        let token = parts.next().ok_or(ParseError::Invalid)?;
+        let token = parts
+            .next()
+            .filter(|token| !token.is_empty())
+            .ok_or(ParseError::Invalid)?;
 
         Ok(Bearer {
             token: token.to_string().into(),
@@ -119,10 +122,25 @@ mod tests {
 
     #[test]
     fn test_missing_token() {
-        let value = HeaderValue::from_static("Bearer ");
-        let scheme = Bearer::parse(&value);
+        for value in ["Bearer", "Bearer "] {
+            let value = HeaderValue::from_static(value);
+            let scheme = Bearer::parse(&value);
 
-        assert!(scheme.is_err());
+            assert!(matches!(scheme, Err(ParseError::Invalid)));
+        }
+    }
+
+    #[test]
+    fn test_other_scheme_is_missing_scheme() {
+        for value in ["", "Basic", "Basic Zm9vOmJhcg==", "Bearerfoo"] {
+            let value = HeaderValue::from_static(value);
+            let scheme = Bearer::parse(&value);
+
+            assert!(
+                matches!(scheme, Err(ParseError::MissingScheme)),
+                "{value:?} should not be treated as Bearer",
+            );
+        }
     }
 
     #[test]
